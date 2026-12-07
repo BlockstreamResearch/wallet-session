@@ -11,7 +11,7 @@ src/relay/mod.rs         Relay: Config, accept loop, WebSocket upgrade, PoW join
 src/relay/state.rs       Source IP grouping, caps, PoW pricing, RAII guards
 src/relay/bridge.rs      Waiting room, random eviction, bidirectional bridge
 src/relay/meter.rs       Token bucket and wire-level read metering
-tests/e2e.rs             Minimal end-to-end example (cargo test --test e2e)
+tests/e2e.rs             Live end-to-end test against wss://relay.dev.blockstream.com (cargo test --test e2e)
 tests/channel.rs         Handshake, pairing URI, TLS, tampering/replay/reflection
 tests/pow.rs             PoW verification, adaptive pricing, invalid joins
 tests/relay_admission.rs Eviction, reconnect, IPv6 /48+/56, direct & proxy caps

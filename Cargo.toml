@@ -32,3 +32,7 @@ tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"]
 x-wing = { version = "0.1.1", features = ["getrandom", "zeroize"] }
 # Best-effort wiping of secrets and derived keys on drop.
 zeroize = { version = "1.9", features = ["derive"] }
+
+# Keep PoW solving fast in debug test builds (e.g. live relay E2E in CI).
+[profile.dev.package.blake3]
+opt-level = 3
