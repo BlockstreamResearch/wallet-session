@@ -1,5 +1,0 @@
-application:
-  host: '0.0.0.0'
-
-health:
-  host: '0.0.0.0'
