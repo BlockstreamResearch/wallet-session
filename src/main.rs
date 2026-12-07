@@ -16,18 +16,23 @@ use wallet_session::relay::{self, Config};
 async fn main() -> Result<(), Box<dyn Error>> {
     let bind_addr = addr_from_env("BIND_ADDR", "RELAY_PORT", "127.0.0.1:8080");
     let health_addr = addr_from_env("HEALTH_ADDR", "HEALTH_PORT", "127.0.0.1:8081");
-    let proxies_raw = env::var("TRUSTED_PROXIES")
-        .or_else(|_| env::var("APPLICATION__TRUSTED_PROXIES"))
+    let proxies_raw = env::var("APPLICATION__TRUSTED_PROXIES")
+        .or_else(|_| env::var("TRUSTED_PROXIES"))
         .unwrap_or_default();
 
-    let trusted_proxies = proxies_raw
+    let trusted_proxies: Vec<IpNet> = proxies_raw
         .split(',')
         .map(str::trim)
         .filter(|entry| !entry.is_empty())
         .map(|entry| {
-            entry
+            let net = entry
                 .parse::<IpNet>()
                 .or_else(|_| entry.parse::<IpAddr>().map(IpNet::from))
+                .map_err(|e| format!("invalid TRUSTED_PROXIES entry {entry:?}: {e}"))?;
+            if net.prefix_len() == 0 {
+                return Err(format!("TRUSTED_PROXIES must not include wildcard {net}"));
+            }
+            Ok(net)
         })
         .collect::<Result<_, _>>()?;
     let config = Config {

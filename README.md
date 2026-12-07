@@ -28,7 +28,7 @@ The relay speaks plain `ws://`; terminate TLS in front for `wss://`. Env vars:
 
 - `BIND_ADDR` (or `RELAY_PORT` on `0.0.0.0`): WebSocket listener (default `127.0.0.1:8080`).
 - `HEALTH_ADDR` (or `HEALTH_PORT` on `0.0.0.0`): standalone HTTP `200 OK` JSON listener (`{"status":"ok"}`), exempt from relay limits (default `127.0.0.1:8081`; empty disables).
-- `TRUSTED_PROXIES` (or `APPLICATION__TRUSTED_PROXIES`): comma-separated IPs/CIDRs. When set, only those peers may connect and every upgrade needs a single `X-Real-IP` header set by the proxy (missing/duplicate returns 400; over source caps returns 429). The proxy must overwrite `X-Real-IP` and enforce per-IP connection limits no looser than the relay's. If unset behind a local proxy, all clients share `127.0.0.1`'s caps. The Docker image sets `TRUSTED_PROXIES` to RFC 1918 + loopback ranges by default; pass `TRUSTED_PROXIES=""` for direct mode.
+- `TRUSTED_PROXIES` (or `APPLICATION__TRUSTED_PROXIES`): comma-separated IPs/CIDRs (wildcards `/0` rejected). When set, only those peers may connect and every upgrade needs a single `X-Real-IP` header set by the proxy (missing/duplicate returns 400; over source caps returns 429). The proxy must overwrite `X-Real-IP` and enforce per-IP connection limits no looser than the relay's. Unset by default (including in the Docker image) so deployments start in direct mode; behind a proxy, clients share the proxy's source caps until `TRUSTED_PROXIES` is set.
 
 Raise `ulimit -n` above `max_conns` (16,384). Worst-case user-space buffers are about 260 KiB per socket (~4 GiB at full capacity), plus kernel buffers.
 

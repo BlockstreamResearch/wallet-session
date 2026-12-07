@@ -21,8 +21,7 @@ COPY --from=builder /app/target/release/wallet-session /usr/local/bin/wallet-ses
 RUN ln -s /usr/local/bin/wallet-session-relay /usr/local/bin/wallet-session
 
 ENV RELAY_PORT=8080 \
-    HEALTH_PORT=8081 \
-    TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128
+    HEALTH_PORT=8081
 
 USER appuser
 EXPOSE 8080 8081
