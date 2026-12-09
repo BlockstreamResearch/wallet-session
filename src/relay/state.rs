@@ -1,10 +1,13 @@
 //! Active-only connection accounting, source IP grouping, PoW pricing, and RAII guards.
 
 use super::{Config, Ws, meter::Bucket};
+
 use crate::Role;
+
 use std::collections::{BTreeMap, HashMap, hash_map::Entry};
 use std::net::{IpAddr, Ipv6Addr};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
 use tokio::sync::oneshot;
 
 pub(super) struct Shared {
@@ -13,13 +16,15 @@ pub(super) struct Shared {
 }
 
 impl Shared {
-    /// Never held across `.await`; recovers from poison rather than cascading panics.
+    /// Never held across `.await`.
+    /// Recovers from poison rather than cascading panics.
     pub(super) fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-/// Active-only accounting: every entry belongs to a live connection and goes with it.
+/// Active-only accounting.
+/// Every entry belongs to a live connection and goes with it.
 #[derive(Default)]
 pub(super) struct State {
     pub(super) total_conns: usize,
@@ -178,7 +183,8 @@ pub(super) fn admit(shared: &Arc<Shared>, peer: IpAddr) -> Option<(Conn, oneshot
     if st.total_conns < cfg.max_conns {
         st.total_conns += 1;
     } else {
-        // Take over the oldest pre-Join slot so total_conns never exceeds the cap; dropping its sender wakes it to exit.
+        // Take over the oldest pre-Join slot so total_conns never exceeds the cap.
+        // Dropping its sender wakes it to exit.
         st.pre_join.pop_first();
     }
 
@@ -218,16 +224,19 @@ impl Conn {
         self.source = Some(source);
     }
 
-    /// Leaves the pre-Join queue after a valid Join. False if already evicted.
+    /// Leaves the pre-Join queue after a valid Join.
+    /// False if already evicted.
     pub(super) fn joined(&mut self) -> bool {
         let mut st = self.shared.lock();
         if st.pre_join.remove(&self.id).is_none() {
             return false;
         }
+
         self.pre_join = false;
         if let Some(source) = self.source.and_then(|key| st.sources.get_mut(&key.ip)) {
             source.pre_join = source.pre_join.saturating_sub(1);
         }
+
         true
     }
 }
@@ -249,6 +258,7 @@ impl Drop for Conn {
             let source = entry.get_mut();
             source.conns = source.conns.saturating_sub(1);
             source.pre_join = source.pre_join.saturating_sub(u32::from(self.pre_join));
+
             if source.conns == 0 {
                 entry.remove();
             }

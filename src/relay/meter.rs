@@ -1,12 +1,14 @@
 //! Token bucket and wire-level read metering below tungstenite.
 
 use super::state::Shared;
+
 use std::io;
 use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
+
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::time::{Instant, Sleep, sleep};
@@ -30,7 +32,8 @@ impl Bucket {
         }
     }
 
-    /// Refills for the elapsed time; returns the whole bytes available.
+    /// Refills for the elapsed time.
+    /// Returns the whole bytes available.
     fn refill(&mut self, now: Instant) -> usize {
         let elapsed = now.saturating_duration_since(self.updated).as_secs_f64();
         self.tokens = (self.tokens + elapsed * self.rate).min(self.burst);
@@ -50,7 +53,9 @@ impl Bucket {
     }
 }
 
-/// Meters reads below tungstenite against the connection's bucket and (once known) the source's shared bucket; writes pass straight through.
+/// Meters reads below tungstenite against the connection's bucket and (once known)
+/// the source's shared bucket.
+/// Writes pass straight through.
 pub(super) struct MeteredStream {
     inner: TcpStream,
     shared: Arc<Shared>,
@@ -96,7 +101,8 @@ impl MeteredStream {
         }
     }
 
-    /// Charges bytes actually read; concurrent reads may briefly overdraw a source bucket.
+    /// Charges bytes actually read.
+    /// Concurrent reads may briefly overdraw a source bucket.
     fn charge(&mut self, bytes: usize) {
         self.bucket.charge(bytes);
         let mut st = self.shared.lock();
