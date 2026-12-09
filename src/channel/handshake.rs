@@ -4,7 +4,9 @@
 //! 2. Responder -> Initiator: `ct || confirm_r`, where `ct` encapsulates to `ek`
 //! 3. Initiator -> Responder: `confirm_i`
 //!
-//! Both sides derive traffic and confirmation keys from the X-Wing shared secret, the pairing secret, and the full transcript, so any missing secret or altered byte fails a constant-time check.
+//! Both sides derive traffic and confirmation keys from the X-Wing shared secret, the pairing
+//! secret, and the full transcript, so any missing secret or altered byte fails a constant-time
+//! check.
 
 use super::{Error, recv};
 use crate::{Pairing, Role, derive_key};
@@ -91,7 +93,8 @@ pub(super) async fn run<S: AsyncRead + AsyncWrite + Unpin>(
     })
 }
 
-/// Session keys `[k_i2r, k_r2i, confirm_r, confirm_i]`, bound to the pairing secret, the X-Wing shared secret, and `room_id || ek || ct`.
+/// Session keys `[k_i2r, k_r2i, confirm_r, confirm_i]`, bound to the pairing secret, the X-Wing
+/// shared secret, and `room_id || ek || ct`.
 fn derive_keys(
     kdf_key: &[u8; 32],
     ss: &[u8],

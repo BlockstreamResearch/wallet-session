@@ -3,11 +3,12 @@
 //!
 //! A connection's life:
 //!
-//! 1. Admission (`state.rs`)
-//!    Enforces per-source caps, and a global cap that evicts the oldest pre-Join connection.
-//! 2. Upgrade and Join, under deadlines, with wire-level read metering (`meter.rs`) and adaptive PoW pricing.
-//! 3. Waiting and bridging (`bridge.rs`).
-//!    Includes bounded waiting table, keep-alives, data-idle, lifetime, control-frame, and write deadlines.
+//! 1. Admission (`state.rs`) Enforces per-source caps, and a global cap that evicts the oldest
+//!    pre-Join connection.
+//! 2. Upgrade and Join, under deadlines, with wire-level read metering (`meter.rs`) and adaptive
+//!    PoW pricing.
+//! 3. Waiting and bridging (`bridge.rs`). Includes bounded waiting table, keep-alives, data-idle,
+//!    lifetime, control-frame, and write deadlines.
 
 mod bridge;
 mod meter;
@@ -35,14 +36,16 @@ use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, 
 use tokio_tungstenite::tungstenite::{Message, http::StatusCode};
 use tokio_tungstenite::{WebSocketStream, accept_hdr_async_with_config};
 
-/// Maximum Ping/Pong control frames tolerated per `ping_interval` (or during Join) before disconnecting.
+/// Maximum Ping/Pong control frames tolerated per `ping_interval` (or during Join) before
+/// disconnecting.
 const MAX_CONTROL_FRAMES: u32 = 8;
 
 type Ws = WebSocketStream<MeteredStream>;
 
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// Open connections (also caps active pairs at `max_conns / 2`). When full, the oldest pre-Join connection is evicted.
+    /// Open connections (also caps active pairs at `max_conns / 2`). When full, the oldest
+    /// pre-Join connection is evicted.
     pub max_conns: usize,
 
     /// Joined peers awaiting their counterpart. At the cap, a random waiter is evicted.
@@ -74,14 +77,16 @@ pub struct Config {
     /// Bridged socket silent (not even a Pong) this long -> drop the session.
     pub pong_timeout: Duration,
 
-    /// A bridged peer that sends no data frame (pings do not count) for this long drops the session.
+    /// A bridged peer that sends no data frame (pings do not count) for this long drops the
+    /// session.
     pub data_idle_timeout: Duration,
 
     pub max_session_lifetime: Duration,
     pub write_timeout: Duration,
 
     /// If empty, changes to the direct mode (TCP peer is the source).
-    /// Otherwise, only these peers may connect and each upgrade must carry one valid `X-Real-IP` header.
+    /// Otherwise, only these peers may connect and each upgrade must carry one valid `X-Real-IP`
+    /// header.
     pub trusted_proxies: Vec<IpNet>,
 }
 
@@ -189,7 +194,8 @@ async fn join(
         return None;
     }
 
-    // Join: room_id[32] || role[1] || pow[8, LE]. Allow bounded keep-alives under one fixed deadline; reject anything else.
+    // Join: room_id[32] || role[1] || pow[8, LE]. Allow bounded keep-alives under one fixed
+    // deadline; reject anything else.
     let frame = timeout(cfg.join_timeout, async {
         let mut control = 0u32;
         loop {

@@ -87,7 +87,8 @@ async fn wss_urls_negotiate_tls() {
             .unwrap();
     });
     let result = Channel::connect(&url, &Pairing::generate().unwrap(), Role::Initiator, WAIT).await;
-    // rustls ran the handshake and rejected the plaintext reply (rather than failing to initialize TLS).
+    // rustls ran the handshake and rejected the plaintext reply (rather than failing to initialize
+    // TLS).
     let Err(Error::Ws(error)) = result else {
         panic!("expected a TLS failure")
     };

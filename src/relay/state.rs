@@ -116,7 +116,8 @@ impl State {
         Some(key)
     }
 
-    /// `base_pow`, plus up to 4 bits for relay fill and up to 4 bits for source (or IPv6 /48) pressure, capped at `max_pow`.
+    /// `base_pow`, plus up to 4 bits for relay fill and up to 4 bits for source (or IPv6 /48)
+    /// pressure, capped at `max_pow`.
     pub(super) fn pow_difficulty(&self, cfg: &Config, source: Option<SourceKey>) -> u8 {
         let fill = [
             (self.total_conns, cfg.max_conns),
@@ -156,7 +157,8 @@ impl State {
     }
 }
 
-/// Admission, before reading a byte. Returns the accounting guard and a receiver that fires if evicted pre-Join.
+/// Admission, before reading a byte. Returns the accounting guard and a receiver that fires if
+/// evicted pre-Join.
 pub(super) fn admit(shared: &Arc<Shared>, peer: IpAddr) -> Option<(Conn, oneshot::Receiver<()>)> {
     let cfg = &shared.cfg;
     let peer = peer.to_canonical();

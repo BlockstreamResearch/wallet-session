@@ -30,7 +30,8 @@ async fn pre_join_flood_is_evicted_so_a_real_pair_still_connects() {
     let pairing = Pairing::generate().unwrap();
     let (mut dapp, mut wallet) = pair(&url, &pairing).await;
     ping_pong(&mut dapp, &mut wallet).await;
-    // Still exactly full (evicted slots were handed over, not freed): one more newcomer evicts one more idler.
+    // Still exactly full (evicted slots were handed over, not freed): one more newcomer evicts one
+    // more idler.
     let _newcomer = TcpStream::connect(addr).await.unwrap();
     let mut closed = Vec::new();
     for tcp in &mut slowloris {

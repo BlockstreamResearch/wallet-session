@@ -19,7 +19,8 @@ async fn dapp_and_wallet_exchange_pq_encrypted_messages_via_relay() {
     let (scanned_url, wallet_pairing) = Pairing::from_uri(&qr_uri).unwrap();
     assert_eq!(scanned_url, relay_url);
 
-    // 3. Both connect over wss://, solve the relay's PoW challenge, and complete the X-Wing (ML-KEM-768 + X25519) handshake.
+    // 3. Both connect over wss://, solve the relay's PoW challenge, and complete the X-Wing
+    //    (ML-KEM-768 + X25519) handshake.
     let wait = Duration::from_secs(30);
     let (dapp, wallet) = tokio::join!(
         Channel::connect(&relay_url, &dapp_pairing, Role::Initiator, wait),
