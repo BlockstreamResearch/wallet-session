@@ -1,26 +1,36 @@
-//! Rendezvous relay: pairs two peers per room and forwards their opaque binary frames.
+//! Rendezvous relay.
+//! Pairs two peers per room and forwards their opaque binary frames.
 //!
-//! A connection's life, with the defense at each step:
-//! 1. Admission (`state.rs`), before any byte is read: per-source caps, and a global cap that evicts the oldest pre-Join connection.
+//! A connection's life:
+//!
+//! 1. Admission (`state.rs`)
+//!    Enforces per-source caps, and a global cap that evicts the oldest pre-Join connection.
 //! 2. Upgrade and Join, under deadlines, with wire-level read metering (`meter.rs`) and adaptive PoW pricing.
-//! 3. Waiting and bridging (`bridge.rs`): bounded waiting table (random eviction when full), keep-alives, data-idle, lifetime, control-frame, and write deadlines.
+//! 3. Waiting and bridging (`bridge.rs`).
+//!    Includes bounded waiting table, keep-alives, data-idle, lifetime, control-frame, and write deadlines.
 
 mod bridge;
 mod meter;
 mod state;
 
 use crate::{JOIN_LEN, Role, verify_pow, ws_config};
-use futures_util::{Sink, SinkExt, StreamExt};
-use ipnet::IpNet;
+
 use meter::MeteredStream;
 use state::{Conn, Peer, Shared, admit};
+
+use futures_util::{Sink, SinkExt, StreamExt};
+
+use ipnet::IpNet;
+
 use std::io::ErrorKind;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 use tokio::time::{sleep, timeout};
+
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::{Message, http::StatusCode};
 use tokio_tungstenite::{WebSocketStream, accept_hdr_async_with_config};
@@ -61,7 +71,7 @@ pub struct Config {
     pub wait_timeout: Duration,
     pub ping_interval: Duration,
 
-    /// Bridged socket silent (not even a Pong) this long: drop the session.
+    /// Bridged socket silent (not even a Pong) this long -> drop the session.
     pub pong_timeout: Duration,
 
     /// A bridged peer that sends no data frame (pings do not count) for this long drops the session.
@@ -70,7 +80,8 @@ pub struct Config {
     pub max_session_lifetime: Duration,
     pub write_timeout: Duration,
 
-    /// Empty: direct mode (TCP peer is the source). Otherwise only these peers may connect and each upgrade must carry one valid `X-Real-IP` header.
+    /// If empty, changes to the direct mode (TCP peer is the source).
+    /// Otherwise, only these peers may connect and each upgrade must carry one valid `X-Real-IP` header.
     pub trusted_proxies: Vec<IpNet>,
 }
 
@@ -107,6 +118,7 @@ pub async fn serve(listener: TcpListener, config: Config) {
         cfg: config,
         state: Mutex::default(),
     });
+
     loop {
         match listener.accept().await {
             Ok((tcp, peer)) => {
