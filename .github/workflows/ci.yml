@@ -18,7 +18,7 @@ defaults:
 
 env:
   # Keep in step with the builder image in deployment/Dockerfile.relay.
-  RUST_TOOLCHAIN: '1.96'
+  RUST_TOOLCHAIN: '1.91'
   CARGO_TERM_COLOR: always
 
 jobs:

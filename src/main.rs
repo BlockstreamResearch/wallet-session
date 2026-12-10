@@ -1,7 +1,9 @@
 //! Relay binary. Environment:
 //! - `BIND_ADDR` (or `RELAY_PORT` on `0.0.0.0`): relay listener (default `127.0.0.1:8080`).
-//! - `HEALTH_ADDR` (or `HEALTH_PORT` on `0.0.0.0`): health responder (default `127.0.0.1:8081`; empty disables).
-//! - `TRUSTED_PROXIES` (or `APPLICATION__TRUSTED_PROXIES`): comma-separated IPs/CIDRs; when set, only these may connect and each must send `X-Real-IP`.
+//! - `HEALTH_ADDR` (or `HEALTH_PORT` on `0.0.0.0`): health responder (default `127.0.0.1:8081`;
+//!   empty disables).
+//! - `TRUSTED_PROXIES` (or `APPLICATION__TRUSTED_PROXIES`): comma-separated IPs/CIDRs; when set,
+//!   only these may connect and each must send `X-Real-IP`.
 #![forbid(unsafe_code)]
 
 use ipnet::IpNet;
@@ -76,7 +78,8 @@ fn addr_from_env(addr_var: &str, port_var: &str, default: &str) -> String {
     }
 }
 
-/// Answers up to 64 concurrent probes with `200 OK` JSON, separate from and exempt from the relay listener's limits.
+/// Answers up to 64 concurrent probes with `200 OK` JSON, separate from and exempt from the relay
+/// listener's limits.
 async fn health(listener: TcpListener) {
     const OK: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 15\r\nConnection: close\r\n\r\n{\"status\":\"ok\"}";
 

@@ -70,7 +70,8 @@ impl Channel {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
-    /// Answers the relay's PoW challenge, joins `pairing`'s room as `role`, waits up to `peer_wait` for READY, then runs the handshake.
+    /// Answers the relay's PoW challenge, joins `pairing`'s room as `role`, waits up to `peer_wait`
+    /// for READY, then runs the handshake.
     pub async fn join(
         mut ws: WebSocketStream<S>,
         pairing: &Pairing,
@@ -102,7 +103,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
     }
 
     /// Runs the 1.5-RTT X-Wing + PSK handshake over a WebSocket already connected to the peer.
-    /// Has no internal deadline when called directly ([`Channel::join`] wraps it in [`HANDSHAKE_TIMEOUT`]). Panics if the OS RNG fails during Responder encapsulation.
+    /// Has no internal deadline when called directly ([`Channel::join`] wraps it in
+    /// [`HANDSHAKE_TIMEOUT`]). Panics if the OS RNG fails during Responder encapsulation.
     pub async fn handshake(
         mut ws: WebSocketStream<S>,
         pairing: &Pairing,
@@ -119,7 +121,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         })
     }
 
-    /// Encrypts and sends one message. Any transport failure, or dropping this future mid-send, closes the channel permanently to prevent nonce reuse or desync.
+    /// Encrypts and sends one message. Any transport failure, or dropping this future mid-send,
+    /// closes the channel permanently to prevent nonce reuse or desync.
     pub async fn send(&mut self, plaintext: &[u8]) -> Result<(), Error> {
         if self.closed {
             return Err(Error::Closed);
@@ -135,7 +138,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
             .encrypt(&nonce, plaintext)
             .map_err(|_| Error::TooLarge)?;
 
-        // Consume the nonce and poison before awaiting so neither failure nor cancellation can reuse a nonce or desync counters.
+        // Consume the nonce and poison before awaiting so neither failure nor cancellation can
+        // reuse a nonce or desync counters.
         self.send_seq = next;
         self.closed = true;
         self.ws.send(Message::binary(frame)).await?;
@@ -144,7 +148,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         Ok(())
     }
 
-    /// Receives and decrypts the next message. Any failure (forged, replayed, reordered, or reflected frame) closes the channel permanently.
+    /// Receives and decrypts the next message. Any failure (forged, replayed, reordered, or
+    /// reflected frame) closes the channel permanently.
     pub async fn recv(&mut self) -> Result<Vec<u8>, Error> {
         if self.closed {
             return Err(Error::Closed);
@@ -172,7 +177,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
     }
 }
 
-/// 96-bit nonce `0[4] || seq[8, big-endian]`. Each direction uses its own key, so nonces never repeat and frames only open in order.
+/// 96-bit nonce `0[4] || seq[8, big-endian]`. Each direction uses its own key, so nonces never
+/// repeat and frames only open in order.
 fn nonce(seq: u64) -> Nonce {
     let mut nonce = Nonce::default();
     nonce[4..].copy_from_slice(&seq.to_be_bytes());

@@ -42,7 +42,8 @@ fn enter(shared: &Arc<Shared>, room: [u8; 32], role: Role) -> Enter {
         return Enter::Paired(waiter.remove().peer_tx);
     }
 
-    // A same-role waiter is a stale reconnect (insert replaces it and drops its sender); a new room in a full table evicts a random waiter.
+    // A same-role waiter is a stale reconnect (insert replaces it and drops its sender); a new room
+    // in a full table evicts a random waiter.
     if !st.waiting.contains_key(&room) && st.waiting.len() >= cfg.max_waiting {
         let pick = getrandom::u64().unwrap_or(0) as usize;
         let victim = pick
@@ -132,7 +133,8 @@ async fn bridge(a: Ws, b: Ws, cfg: &Config) {
     }
 }
 
-/// One direction: forwards binary frames from `rx` to `tx`, pings `tx`, and tracks `rx` liveness and data-idle deadlines.
+/// One direction: forwards binary frames from `rx` to `tx`, pings `tx`, and tracks `rx` liveness
+/// and data-idle deadlines.
 async fn pump(mut rx: SplitStream<Ws>, mut tx: SplitSink<Ws, Message>, cfg: &Config) {
     let mut alive = pin!(sleep(cfg.pong_timeout));
     let mut idle = pin!(sleep(cfg.data_idle_timeout));
