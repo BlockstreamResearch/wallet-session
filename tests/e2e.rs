@@ -1,6 +1,7 @@
 //! End-to-end test: dApp <-> Wallet over the live staging relay with PQ encryption.
 //!
 //! Run on its own with: `cargo test --test e2e` (override target with `RELAY_URL=wss://...`).
+#![cfg(not(target_arch = "wasm32"))]
 
 use std::{env, time::Duration};
 use wallet_session::{Channel, Error, Pairing, Role};

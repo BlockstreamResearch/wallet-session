@@ -8,24 +8,21 @@
 //! secret, and the full transcript, so any missing secret or altered byte fails a constant-time
 //! check.
 
-use super::{Error, recv};
+use super::{Error, Transport};
 
 use crate::{Pairing, Role, derive_key};
 
-use futures_util::SinkExt;
+use std::convert::Infallible;
 
-use tokio::io::{AsyncRead, AsyncWrite};
-use tokio_tungstenite::WebSocketStream;
-use tokio_tungstenite::tungstenite::Message;
-
+use x_wing::kem::common::rand_core::{TryCryptoRng, TryRng};
 use x_wing::{CIPHERTEXT_SIZE, Ciphertext, DecapsulationKeyRejectNonContrib, Decapsulator};
-use x_wing::{ENCAPSULATION_KEY_SIZE, Encapsulate, EncapsulationKey, Generate, KeyExport};
-use x_wing::{TryDecapsulate, TryKeyInit};
+use x_wing::{ENCAPSULATION_KEY_SIZE, ENCAPSULATION_RANDOMNESS_SIZE, Encapsulate};
+use x_wing::{EncapsulationKey, Generate, KeyExport, TryDecapsulate, TryKeyInit};
 
 use zeroize::Zeroizing;
 
-pub(super) async fn run<S: AsyncRead + AsyncWrite + Unpin>(
-    ws: &mut WebSocketStream<S>,
+pub(super) async fn run<T: Transport>(
+    ws: &mut T,
     pairing: &Pairing,
     role: Role,
 ) -> Result<(Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>), Error> {
@@ -43,12 +40,10 @@ pub(super) async fn run<S: AsyncRead + AsyncWrite + Unpin>(
             let dk = DecapsulationKeyRejectNonContrib::try_generate()
                 .map_err(|_| Error::Protocol("rng failed"))?;
             let ek = dk.encapsulation_key().to_bytes();
-            ws.send(Message::binary(
-                [&ek[..], init_mac(&ek).as_bytes()].concat(),
-            ))
-            .await?;
+            ws.send_binary([&ek[..], init_mac(&ek).as_bytes()].concat())
+                .await?;
 
-            let msg2 = recv(ws).await?;
+            let msg2 = ws.recv_binary().await?;
             let (ct, tag_r) = split_tagged::<CIPHERTEXT_SIZE>(&msg2)?;
             let ct = Ciphertext::from(*ct);
 
@@ -61,11 +56,11 @@ pub(super) async fn run<S: AsyncRead + AsyncWrite + Unpin>(
                 return Err(Error::Auth);
             }
 
-            ws.send(Message::binary(confirm_i.to_vec())).await?;
+            ws.send_binary(confirm_i.to_vec()).await?;
             keys
         }
         Role::Responder => {
-            let msg1 = recv(ws).await?;
+            let msg1 = ws.recv_binary().await?;
             let (ek, mac1) = split_tagged::<ENCAPSULATION_KEY_SIZE>(&msg1)?;
             if blake3::Hash::from(*mac1) != init_mac(ek) {
                 return Err(Error::Auth);
@@ -73,15 +68,16 @@ pub(super) async fn run<S: AsyncRead + AsyncWrite + Unpin>(
 
             let peer_ek = EncapsulationKey::new(ek.into())
                 .map_err(|_| Error::Protocol("invalid X-Wing key"))?;
-            let (ct, ss) = peer_ek.encapsulate();
+            let mut rng = OneShotRng::try_new().map_err(|_| Error::Protocol("rng failed"))?;
+            let (ct, ss) = peer_ek.encapsulate_with_rng(&mut rng);
+            drop(rng);
             let ss = Zeroizing::new(ss);
 
             let keys = derive_keys(&kdf_key, &ss, &room_id, ek, &ct);
             let [_, _, confirm_r, confirm_i] = &*keys;
-            ws.send(Message::binary([&ct[..], confirm_r].concat()))
-                .await?;
+            ws.send_binary([&ct[..], confirm_r].concat()).await?;
 
-            let msg3 = recv(ws).await?;
+            let msg3 = ws.recv_binary().await?;
             let tag_i = <[u8; 32]>::try_from(&*msg3).map_err(|_| Error::Protocol("bad confirm"))?;
             if blake3::Hash::from(tag_i) != blake3::Hash::from(*confirm_i) {
                 return Err(Error::Auth);
@@ -131,3 +127,46 @@ fn split_tagged<const N: usize>(msg: &[u8]) -> Result<(&[u8; N], &[u8; 32]), Err
         .and_then(|(body, tag)| Some((body.try_into().ok()?, tag)))
         .ok_or(Error::Protocol("bad handshake message length"))
 }
+
+/// Pre-filled, zeroized randomness buffer for fallible `Encapsulate::encapsulate_with_rng` so an
+/// RNG failure returns an error instead of panicking.
+struct OneShotRng {
+    bytes: Zeroizing<[u8; ENCAPSULATION_RANDOMNESS_SIZE]>,
+    offset: usize,
+}
+
+impl OneShotRng {
+    fn try_new() -> Result<Self, getrandom::Error> {
+        let mut bytes = Zeroizing::new([0u8; ENCAPSULATION_RANDOMNESS_SIZE]);
+        getrandom::fill(&mut *bytes)?;
+        Ok(Self { bytes, offset: 0 })
+    }
+}
+
+impl TryRng for OneShotRng {
+    type Error = Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Infallible> {
+        let mut buf = [0u8; 4];
+        self.try_fill_bytes(&mut buf)?;
+        Ok(u32::from_le_bytes(buf))
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Infallible> {
+        let mut buf = [0u8; 8];
+        self.try_fill_bytes(&mut buf)?;
+        Ok(u64::from_le_bytes(buf))
+    }
+
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Infallible> {
+        let end = self
+            .offset
+            .checked_add(dst.len())
+            .expect("X-Wing encapsulation requested more randomness than expected");
+        dst.copy_from_slice(&self.bytes[self.offset..end]);
+        self.offset = end;
+        Ok(())
+    }
+}
+
+impl TryCryptoRng for OneShotRng {}
