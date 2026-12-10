@@ -4,9 +4,10 @@ Post-quantum E2E encrypted channel between a dApp and a wallet, and the rendezvo
 
 ```
 src/lib.rs               Pairing, Role, BLAKE3 PoW, shared WebSocket limits
-src/main.rs              Relay binary and standalone /health listener
+src/main.rs              Relay binary and standalone /health listener (native, `relay` feature)
 src/channel/mod.rs       Client: relay join and ChaCha20-Poly1305 data phase
 src/channel/handshake.rs 1.5-RTT X-Wing + PSK handshake and key derivation
+src/channel/wasm.rs      Wasm client transport/timers (`web-sys` WebSocket + `gloo-timers`)
 src/relay/mod.rs         Relay: Config, accept loop, WebSocket upgrade, PoW join
 src/relay/state.rs       Source IP grouping, caps, PoW pricing, RAII guards
 src/relay/bridge.rs      Waiting room, random eviction, bidirectional bridge
@@ -16,6 +17,7 @@ tests/channel.rs         Handshake, pairing URI, TLS, tampering/replay/reflectio
 tests/pow.rs             PoW verification, adaptive pricing, invalid joins
 tests/relay_admission.rs Eviction, reconnect, IPv6 /48+/56, direct & proxy caps
 tests/relay_bridge.rs    Ping flood, deadlines/liveness, slow reader, metering
+tests/wasm.rs            Wasm32 client tests (Pairing, PoW, URL checks, optional relay E2E)
 ```
 
 ## Relay
@@ -58,6 +60,8 @@ let req = wallet.recv().await?;
 
 `recv` is cancel-safe; keep one pending (e.g. in a `select!`) so reading answers relay pings before `pong_timeout` (40s). Dropping an in-flight `send` closes the channel permanently so nonces and sequence numbers cannot desync.
 
+On `wasm32-unknown-unknown`, the client library compiles automatically using the host `WebSocket` API (`web-sys`), Web Crypto (`getrandom/wasm_js`), and global `setTimeout`/`clearTimeout` (compatible with browsers, Web Workers, and Node.js 22+). Build with `--lib` or `--no-default-features` when targeting `wasm32-unknown-unknown` directly (the relay server binary and `relay` module are native-only).
+
 ## Protocol
 
 Binary WebSocket frames only, max 64 KiB.
@@ -91,12 +95,14 @@ What this does not solve:
 - The relay sees room IDs, peer IPs, frame sizes, and timing, and can drop or truncate traffic. EOF is unauthenticated, so application protocols need request IDs and idempotent handling.
 - About 128 distinct sources or 64 IPv6 `/48`s can fill `max_conns`, and large botnets can churn pre-Join slots; volumetric DDoS belongs at the edge/proxy. Users behind one CGNAT address share its caps.
 - Anyone who sees the QR holds `K` and can impersonate either side, so keep pairings short-lived. `Pairing::from_uri` requires `wss://`, but wallets must still allowlist relay hosts against SSRF.
-- Messages are not padded. Zeroization is best-effort (`to_uri` strings, returned plaintexts, and crate internals are not wiped). Responder encapsulation panics if the OS RNG fails.
+- Messages are not padded. Zeroization is best-effort (`to_uri` strings, returned plaintexts, and crate internals are not wiped).
+- On `wasm32-unknown-unknown`: transport TLS (trust store and key exchange) is provided by the host browser/runtime rather than `rustls` (the E2E X-Wing channel remains post-quantum). Browser `WebSocket` buffers full incoming messages and negotiates `permessage-deflate` before `onmessage` enforces `MAX_MSG_BYTES`, so allowlisting trusted relays before calling `Channel::connect` is essential for availability as well as SSRF protection. Unread incoming frames are capped at 64 frames (~4 MiB); PoW is solved cooperatively in slices under a 30s deadline (running in a Web Worker is still recommended under heavy load).
 
 ## Checks
 
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
+cargo clippy --locked --target wasm32-unknown-unknown --lib -- -D warnings
 cargo test --locked
 ```

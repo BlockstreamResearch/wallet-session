@@ -1,3 +1,5 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "relay"))]
+
 mod common;
 
 use common::{WAIT, challenge, config, connect, join_frame, next, start};

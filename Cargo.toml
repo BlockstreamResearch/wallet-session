@@ -7,31 +7,56 @@ license = "MIT"
 description = "Post-quantum E2E encrypted dApp <-> wallet channel and rendezvous relay"
 publish = false
 
+[features]
+default = ["relay"]
+# Rendezvous relay server module and binary (native targets only).
+relay = ["dep:ipnet", "tokio/macros", "tokio/rt-multi-thread", "tokio/signal", "tokio/sync"]
+
+[[bin]]
+name = "wallet-session"
+path = "src/main.rs"
+required-features = ["relay"]
+
 [dependencies]
 # Key derivation, transcript hashing, MACs, and PoW verification.
 blake3 = { version = "1.8.9", features = ["zeroize"] }
 # Authenticated encryption for data frames.
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
-
-# Sink/Stream combinators and split() for WebSocket streams.
+# Sink/Stream/Future combinators for WebSocket streams and Wasm timers.
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
-# OS CSPRNG for pairing secrets, PoW challenges, and random waiter eviction.
+# OS / Web Crypto CSPRNG for pairing secrets, PoW challenges, and random waiter eviction.
 getrandom = "0.4"
-
-# CIDR parsing and matching for TRUSTED_PROXIES.
-ipnet = "2.11"
-# Post-quantum TLS 1.3 (X25519MLKEM768) + TLS 1.2 for wss://; installed in Channel::connect.
-rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
-# Async runtime, TCP listeners, timers, channels, and signals.
-tokio = { version = "1.53", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
-
-# Async WebSocket client and server with bundled WebPKI root certs.
-tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
-
 # Hybrid post-quantum KEM (ML-KEM-768 + X25519).
 x-wing = { version = "0.1.1", features = ["getrandom", "zeroize"] }
 # Best-effort wiping of secrets and derived keys on drop.
 zeroize = { version = "1.9", features = ["derive"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# CIDR parsing and matching for TRUSTED_PROXIES.
+ipnet = { version = "2.11", optional = true }
+# Post-quantum TLS 1.3 (X25519MLKEM768) + TLS 1.2 for wss://; installed in Channel::connect.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+# Async runtime, TCP listeners, timers, channels, and signals.
+tokio = { version = "1.53", features = ["io-util", "net", "rt", "time"] }
+# Async WebSocket client and server with bundled WebPKI root certs.
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Bounded receive channel for host WebSocket callbacks.
+futures-channel = { version = "0.3", default-features = false, features = ["std"] }
+# Web Crypto CSPRNG backend for wasm32-unknown-unknown.
+getrandom = { version = "0.4", features = ["wasm_js"] }
+# Host setTimeout/clearTimeout futures (Window, Web Workers, and Node.js).
+gloo-timers = { version = "0.4", default-features = false, features = ["futures"] }
+# JS bindings for ArrayBuffer and Uint8Array.
+js-sys = "0.3"
+# Rust <-> JS interop and Closure handles for WebSocket callbacks.
+wasm-bindgen = "0.2"
+# Browser WebSocket API (Window, Web Workers, and Node.js 22+).
+web-sys = { version = "0.3", features = ["BinaryType", "MessageEvent", "WebSocket"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "0.3"
 
 # Keep PoW solving fast in debug test builds (e.g. live relay E2E in CI).
 [profile.dev.package.blake3]

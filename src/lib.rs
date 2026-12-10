@@ -4,12 +4,14 @@
 #![forbid(unsafe_code)]
 
 pub mod channel;
+#[cfg(all(feature = "relay", not(target_arch = "wasm32")))]
 pub mod relay;
 
 pub use channel::{Channel, Error};
 
 use std::fmt;
 
+#[cfg(not(target_arch = "wasm32"))]
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -91,7 +93,12 @@ impl Pairing {
     pub fn from_uri(uri: &str) -> Option<(&str, Self)> {
         let (relay_url, hex) = uri.rsplit_once('#')?;
         let host = relay_url.strip_prefix("wss://")?;
-        if host.is_empty() || relay_url.bytes().any(|b| b <= b' ' || b == b'#') || hex.len() != 64 {
+        if host.is_empty()
+            || relay_url
+                .bytes()
+                .any(|b| b <= b' ' || b == 0x7f || b == b'#' || b == b'@' || b == b'\\')
+            || hex.len() != 64
+        {
             return None;
         }
 
@@ -156,8 +163,9 @@ pub fn solve_pow(nonce: &[u8; 32], room_id: &[u8; 32], role: Role, difficulty: u
 }
 
 /// WebSocket limits shared by clients and the relay.
-/// `write_buffer_size(0)` is required because  tungstenite panics
+/// `write_buffer_size(0)` is required because tungstenite panics
 /// unless `max_write_buffer_size` exceeds `write_buffer_size` (default 128 KiB).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn ws_config() -> WebSocketConfig {
     WebSocketConfig::default()
         .read_buffer_size(8 << 10)

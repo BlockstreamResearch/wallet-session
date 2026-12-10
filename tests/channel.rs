@@ -1,3 +1,5 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "relay"))]
+
 mod common;
 
 use common::{WAIT, config, forward, honest_session, mitm, ping_pong, put, start, take};
@@ -62,6 +64,8 @@ fn pairing_uri_is_strict_and_secret_is_redacted() {
         format!("wss://#{hex}"),
         format!("wss://r.example#extra#{hex}"),
         format!("wss://r.example space#{hex}"),
+        format!("wss://user@r.example#{hex}"),
+        format!("wss://r.example\\@evil.example#{hex}"),
         "wss://r".to_owned(),
         format!("wss://r#{}", &hex[1..]),
         format!("wss://r#{hex}0"),
