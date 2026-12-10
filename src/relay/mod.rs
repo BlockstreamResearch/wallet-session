@@ -155,6 +155,7 @@ async fn handle(
         _ = evicted => None,
         joined = join(&shared, tcp, &mut conn) => joined,
     };
+
     if let Some((ws, room, role)) = joined
         && conn.joined()
     {
@@ -189,13 +190,15 @@ async fn join(
     let mut nonce = [0; 32];
     getrandom::fill(&mut nonce).ok()?;
     let difficulty = shared.lock().pow_difficulty(cfg, conn.source());
+
     let challenge = Message::binary([&nonce[..], &[difficulty]].concat());
     if !send(&mut ws, challenge, cfg.write_timeout).await {
         return None;
     }
 
-    // Join: room_id[32] || role[1] || pow[8, LE]. Allow bounded keep-alives under one fixed
-    // deadline; reject anything else.
+    // Join: room_id[32] || role[1] || pow[8, LE].
+    // Allow bounded keep-alives under one fixed deadline.
+    // Reject anything else.
     let frame = timeout(cfg.join_timeout, async {
         let mut control = 0u32;
         loop {

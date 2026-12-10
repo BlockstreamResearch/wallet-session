@@ -9,14 +9,19 @@
 //! check.
 
 use super::{Error, recv};
+
 use crate::{Pairing, Role, derive_key};
+
 use futures_util::SinkExt;
+
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
+
 use x_wing::{CIPHERTEXT_SIZE, Ciphertext, DecapsulationKeyRejectNonContrib, Decapsulator};
 use x_wing::{ENCAPSULATION_KEY_SIZE, Encapsulate, EncapsulationKey, Generate, KeyExport};
 use x_wing::{TryDecapsulate, TryKeyInit};
+
 use zeroize::Zeroizing;
 
 pub(super) async fn run<S: AsyncRead + AsyncWrite + Unpin>(
@@ -93,8 +98,8 @@ pub(super) async fn run<S: AsyncRead + AsyncWrite + Unpin>(
     })
 }
 
-/// Session keys `[k_i2r, k_r2i, confirm_r, confirm_i]`, bound to the pairing secret, the X-Wing
-/// shared secret, and `room_id || ek || ct`.
+/// Session keys `[k_i2r, k_r2i, confirm_r, confirm_i]`, bound to the pairing secret,
+/// the X-Wing shared secret, and `room_id || ek || ct`.
 fn derive_keys(
     kdf_key: &[u8; 32],
     ss: &[u8],
