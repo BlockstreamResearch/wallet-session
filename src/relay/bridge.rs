@@ -2,12 +2,16 @@
 
 use super::state::{Peer, Shared, Waiter, WaiterGuard};
 use super::{Config, MAX_CONTROL_FRAMES, Ws, send};
+
 use crate::{READY_BYTE, Role};
+
 use futures_util::StreamExt;
 use futures_util::stream::{SplitSink, SplitStream};
+
 use std::collections::hash_map::Entry;
 use std::pin::pin;
 use std::sync::Arc;
+
 use tokio::sync::oneshot;
 use tokio::time::sleep;
 use tokio_tungstenite::tungstenite::{Bytes, Message};
@@ -30,7 +34,8 @@ pub(super) async fn rendezvous(shared: &Arc<Shared>, mut me: Peer, room: [u8; 32
     }
 }
 
-/// Under the lock: pair with an opposite-role waiter, or become the room's waiter.
+/// Under the lock.
+/// Pair with an opposite-role waiter, or become the room's waiter.
 fn enter(shared: &Arc<Shared>, room: [u8; 32], role: Role) -> Enter {
     let cfg = &shared.cfg;
     let mut guard = shared.lock();
@@ -42,8 +47,8 @@ fn enter(shared: &Arc<Shared>, room: [u8; 32], role: Role) -> Enter {
         return Enter::Paired(waiter.remove().peer_tx);
     }
 
-    // A same-role waiter is a stale reconnect (insert replaces it and drops its sender); a new room
-    // in a full table evicts a random waiter.
+    // A same-role waiter is a stale reconnect (insert replaces it and drops its sender).
+    // A new room in a full table evicts a random waiter.
     if !st.waiting.contains_key(&room) && st.waiting.len() >= cfg.max_waiting {
         let pick = getrandom::u64().unwrap_or(0) as usize;
         let victim = pick
@@ -133,8 +138,9 @@ async fn bridge(a: Ws, b: Ws, cfg: &Config) {
     }
 }
 
-/// One direction: forwards binary frames from `rx` to `tx`, pings `tx`, and tracks `rx` liveness
-/// and data-idle deadlines.
+/// One direction.
+/// Forwards binary frames from `rx` to `tx`, pings `tx`,
+/// and tracks `rx` liveness and data-idle deadlines.
 async fn pump(mut rx: SplitStream<Ws>, mut tx: SplitSink<Ws, Message>, cfg: &Config) {
     let mut alive = pin!(sleep(cfg.pong_timeout));
     let mut idle = pin!(sleep(cfg.data_idle_timeout));
